@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@@PLAYER@@ · DrumMania Skill</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101015;color:#f4f2f7;--muted:#bcb6ca;--line:#343041;--accent:#f798dc}
+*{box-sizing:border-box}body{margin:0}main{max-width:980px;margin:auto;padding:32px clamp(16px,5vw,48px)}
+header{padding:36px clamp(20px,5vw,48px);border:1px solid #54405c;border-radius:24px;background:radial-gradient(ellipse at top right,#4f254d,transparent 65%),#1e1828}
+header p{margin:0;color:var(--muted)}h1{margin:12px 0 6px;font-size:clamp(1.65rem,5vw,3rem)}
+.score{display:block;color:var(--accent);font-size:clamp(3rem,11vw,6rem);font-weight:800;letter-spacing:-.06em;line-height:1.15;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:22px 0 36px}.stats div{border:1px solid var(--line);padding:15px;border-radius:12px}.stats dt{color:var(--muted);font-size:.85rem}.stats dd{margin:5px 0 0;font-size:1.28rem;font-weight:700}
+.search{display:grid;gap:6px;margin-bottom:12px}.search input{font:inherit;padding:11px 14px;background:#1c1923;border:1px solid #62596e;border-radius:8px;color:inherit}
+section{margin-bottom:32px}h2{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:1.25rem}h2 span{color:var(--accent);font-size:.95rem}
+.table{overflow:auto;border:1px solid var(--line);border-radius:12px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:10px clamp(7px,2vw,18px);border-bottom:1px solid var(--line);text-align:right}thead{background:#241e2e;color:var(--muted);white-space:nowrap}th:nth-child(2),td:nth-child(2){text-align:left;width:100%}td:nth-child(3){color:var(--accent);font-weight:700}tr:last-child td{border-bottom:0}tbody tr:hover{background:#201b28}footer,p[role=status]{color:var(--muted);font-size:.88rem}a{color:#f3a7dd}
+.song{display:flex;align-items:center;gap:10px;min-width:116px}.song img{width:clamp(36px,7vw,54px);height:clamp(36px,7vw,54px);object-fit:cover;border-radius:5px;background:#292334}.song-title{display:block;overflow-wrap:anywhere}.chart{display:inline-block;font-size:.65rem;font-weight:750;letter-spacing:.04em;margin-top:4px;padding:2px 6px;border-radius:4px;background:#293446;color:#d2e3fc}.chart[data-level="M"]{background:#482952;color:#f6c6ff}.chart[data-level="E"]{background:#4b252c;color:#ffc5cb}
+</style>
+<main>
+<header>
+<p>GITADORA GALAXY WAVE DELTA</p>
+<h1>DrumMania Skill</h1>
+<p>@@PLAYER@@ · @@TITLE@@</p>
+<strong class="score">@@SKILL@@</strong>
+<p>HOT @@HOT@@ ＋ OTHER @@OTHER@@</p>
+</header>
+<dl class="stats">
+<div><dt>全曲 Skill</dt><dd>@@ALL@@</dd></div>
+<div><dt>通關曲數</dt><dd>@@CLEARS@@</dd></div>
+<div><dt>最高通關難度</dt><dd>@@MAX_CLEAR@@</dd></div>
+<div><dt>Full Combo 曲數</dt><dd>@@FC@@</dd></div>
+<div><dt>最高 Full Combo 難度</dt><dd>@@MAX_FC@@</dd></div>
+</dl>
+<label class="search">搜尋計分曲目<input id="query" type="search" placeholder="輸入曲名"></label>
+<p id="count" role="status"></p>
+<div id="results"></div>
+<footer>資料來源 <a href="https://p.eagate.573.jp/game/gfdm/gitadora_galaxywave_delta/p/playdata/profile.html">KONAMI 遊玩資料</a> · <a href="https://p.eagate.573.jp/game/gfdm/gitadora_galaxywave_delta/p/playdata/skill.html?gtype=dm&amp;stype=1">官方 DrumMania Skill 曲目</a></footer>
+</main>
+<script>
+const groups = @@GROUPS@@;
+const chartCodes = @@CHARTS@@;
+const chartLabels = {B:'BASIC', A:'ADVANCED', E:'EXTREME', M:'MASTER'};
+const covers = @@COVERS@@;
+const results = document.querySelector('#results');
+const query = document.querySelector('#query');
+const count = document.querySelector('#count');
+const sections = groups.map(group => {
+  const section = document.createElement('section');
+  section.innerHTML = '<h2></h2><div class="table"><table><thead><tr><th scope="col">排名</th><th scope="col">曲名</th><th scope="col">Skill</th><th scope="col">達成率</th><th scope="col">難度</th></tr></thead><tbody></tbody></table></div>';
+  const heading = section.querySelector('h2');
+  const subtotal = document.createElement('span');
+  subtotal.textContent = group.total + ' pts';
+  heading.append(group.name, subtotal);
+  heading.id = group.name;
+  section.querySelector('table').setAttribute('aria-labelledby', heading.id);
+  const body = section.querySelector('tbody');
+  const records = group.records ? group.records.split('\n') : [];
+  const rows = records.map((record, index) => {
+    const [title, skill, rate, level] = record.split('|');
+    const row = body.insertRow();
+    row.insertCell().textContent = index + 1;
+    const song = document.createElement('div');
+    song.className = 'song';
+    const cover = document.createElement('img');
+    cover.src = covers[group.name][index];
+    cover.alt = '';
+    cover.loading = 'lazy';
+    const details = document.createElement('div');
+    const name = document.createElement('span');
+    name.className = 'song-title';
+    name.textContent = title;
+    const chart = document.createElement('span');
+    const code = chartCodes[group.name][index];
+    chart.className = 'chart';
+    chart.dataset.level = code;
+    chart.textContent = chartLabels[code];
+    details.append(name, chart);
+    song.append(cover, details);
+    row.insertCell().append(song);
+    [skill, rate + '%', level].forEach(value => {
+      row.insertCell().textContent = value;
+    });
+    return {row, title: title.toLowerCase()};
+  });
+  results.append(section);
+  return {section, rows};
+});
+function filterSongs() {
+  const term = query.value.trim().toLowerCase();
+  let matches = 0;
+  for (const {section, rows} of sections) {
+    let groupMatches = 0;
+    for (const {row, title} of rows) {
+      row.hidden = !title.includes(term);
+      groupMatches += Number(!row.hidden);
+    }
+    section.hidden = groupMatches === 0;
+    matches += groupMatches;
+  }
+  count.textContent = matches ? `顯示 ${matches} 首曲目` : '找不到符合的曲目';
+}
+query.addEventListener('input', filterSongs);
+filterSongs();
+</script>
+</html>
